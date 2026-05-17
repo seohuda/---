@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pollector</title>
+    <style>
+        :root { --toss-blue: #3182f6; --toss-gray: #f2f4f6; --poca-pink: #ff477e; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { background: var(--toss-gray); margin: 0; font-family: -apple-system, sans-serif; overflow: hidden; }
+        #app { width: 100%; max-width: 450px; height: 100vh; background: #fff; margin: 0 auto; box-shadow: 0 0 30px rgba(0,0,0,0.05); overflow-y: auto; position: relative; }
+
+        .auth-container { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; padding: 24px; animation: slideUp 0.6s ease; }
+        .logo { font-size: 52px; font-weight: 900; color: var(--poca-pink); letter-spacing: -3px; margin-bottom: 40px; text-align: center; }
+        .t-input { width: 100%; padding: 18px; background: var(--toss-gray); border: none; border-radius: 16px; font-size: 16px; margin-bottom: 12px; }
+        .t-btn { width: 100%; padding: 18px; background: var(--toss-blue); color: #fff; border: none; border-radius: 18px; font-size: 17px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .fast-link { color: #8b95a1; margin-top: 20px; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; }
+
+        .header { padding: 30px 24px 10px; display: flex; justify-content: space-between; align-items: center; background: #fff; position: sticky; top: 0; z-index: 50; }
+        .tab-scroll { display: flex; gap: 8px; padding: 0 24px 15px; overflow-x: auto; white-space: nowrap; -ms-overflow-style: none; scrollbar-width: none; }
+        .tab { padding: 10px 18px; background: var(--toss-gray); border-radius: 20px; font-size: 14px; font-weight: 700; color: #8b95a1; cursor: pointer; border: none; }
+        .tab.active { background: var(--toss-blue); color: #fff; }
+
+        .poca-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 15px; }
+        .poca-item { aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; background: #eee; position: relative; }
+        .poca-img { width: 100%; height: 100%; object-fit: cover; transition: 0.4s; }
+        .locked { filter: grayscale(1) opacity(0.15) blur(3px); }
+        .fab { width: 72px; height: 72px; border-radius: 36px; background: var(--poca-pink); color: #fff; border: none; position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); font-size: 32px; box-shadow: 0 12px 28px rgba(255,71,126,0.4); z-index: 100; cursor: pointer; }
+
+        #success-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(8px); }
+        .success-card { width: 250px; aspect-ratio: 3/4; border-radius: 20px; box-shadow: 0 0 60px rgba(255,71,126,0.6); transform: scale(0.3) rotateY(180deg); opacity: 0; transition: 0.8s cubic-bezier(0.34,1.56,0.64,1); object-fit: cover; border: 4px solid #fff; }
+        .success-card.pop { transform: scale(1) rotateY(0deg); opacity: 1; }
+        .success-text { color: #fff; font-size: 32px; font-weight: 900; margin-top: 30px; animation: glow 1.5s infinite alternate; }
+
+        #confirm-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 1500; backdrop-filter: blur(8px); gap: 20px; }
+        .confirm-card { width: 220px; aspect-ratio: 3/4; border-radius: 20px; object-fit: cover; border: 4px solid #fff; box-shadow: 0 0 40px rgba(255,255,255,0.2); }
+        .confirm-label { color: #fff; font-size: 20px; font-weight: 800; }
+        .confirm-sub { color: #aaa; font-size: 13px; }
+        .confirm-btns { display: flex; gap: 12px; margin-top: 8px; }
+        .confirm-yes { padding: 16px 32px; background: var(--toss-blue); color: #fff; border: none; border-radius: 16px; font-size: 16px; font-weight: 800; cursor: pointer; }
+        .confirm-no { padding: 16px 32px; background: rgba(255,255,255,0.15); color: #fff; border: none; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
+
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #eee; border-top: 4px solid var(--toss-blue); border-radius: 50%; animation: spin 1s linear infinite; }
+
+        .admin-section { background: var(--toss-gray); border-radius: 24px; padding: 20px; margin-bottom: 20px; }
+        .section-title { font-weight: 700; font-size: 15px; margin: 0 0 14px 0; }
+        .idol-card { background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+        .idol-card-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #f2f4f6; margin-bottom: 10px; }
+        .member-tag { display: inline-flex; align-items: center; gap: 4px; background: var(--toss-gray); border-radius: 20px; padding: 5px 10px; font-size: 13px; font-weight: 600; margin: 3px; }
+        .icon-btn { border: none; background: none; cursor: pointer; font-size: 14px; color: #8b95a1; font-weight: 700; }
+        .del-link { color: var(--poca-pink); }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .flex-input { flex: 1; padding: 10px 14px; background: var(--toss-gray); border: none; border-radius: 12px; font-size: 14px; }
+        .sm-btn { padding: 10px 16px; border: none; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap; }
+        .check-wrap { position: relative; }
+        .check-wrap input[type=checkbox] { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; z-index: 10; cursor: pointer; accent-color: var(--toss-blue); }
+        .bulk-bar { display: none; gap: 8px; align-items: center; padding: 10px 0 16px; }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes glow { from { text-shadow: 0 0 10px #fff; } to { text-shadow: 0 0 20px var(--poca-pink), 0 0 30px var(--poca-pink); } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading-overlay">
+        <div class="spinner"></div>
+        <p id="loading-text" style="margin-top:20px; font-weight:700;">작업 중...</p>
+    </div>
+    <div id="confirm-overlay">
+        <div class="confirm-label">이 포카가 맞나요?</div>
+        <img id="confirm-img" class="confirm-card" src="">
+        <div id="confirm-info" class="confirm-sub"></div>
+        <div class="confirm-btns">
+            <button class="confirm-yes" onclick="confirmCollect()">맞아요 ✓</button>
+            <button class="confirm-no" onclick="closeConfirm()">아니에요 📸</button>
+        </div>
+    </div>
+
+    <div id="success-overlay" onclick="closeSuccess()">
+        <img id="collected-img" class="success-card" src="">
+        <div class="success-text">NEW COLLECTED! 🎉</div>
+        <p style="color:#aaa; margin-top:10px;">화면을 터치해서 닫기</p>
+    </div>
+
+    <div id="app">
+        <!-- 로그인/회원가입 -->
+        <div id="view-auth" class="view auth-container">
+            <div style="width:100%; text-align:center;">
+                <div class="logo">Pollector</div>
+                <div id="login-form">
+                    <input type="text" id="l-id" class="t-input" placeholder="ID">
+                    <input type="password" id="l-pw" class="t-input" placeholder="Password">
+                    <button class="t-btn" onclick="login()">로그인하기</button>
+                    <div class="fast-link" onclick="toggleAuth(true)">10초만에 가입하기</div>
+                </div>
+                <div id="reg-form" style="display:none;">
+                    <input type="text" id="r-id" class="t-input" placeholder="새로운 ID">
+                    <input type="password" id="r-pw" class="t-input" placeholder="비밀번호">
+                    <input type="password" id="r-pw-conf" class="t-input" placeholder="비밀번호 확인">
+                    <input type="text" id="r-nick" class="t-input" placeholder="닉네임">
+                    <p style="color:#ff477e; font-size:11px; margin-bottom:10px; padding:0 5px;">⚠️ 주의: 비밀번호 분실 시 찾기가 불가능하오니 반드시 기억해 주세요!</p>
+                    <button class="t-btn" style="background:var(--poca-pink); margin-top:10px;" onclick="register()">가입하기</button>
+                    <div class="fast-link" onclick="toggleAuth(false)">이미 계정이 있어요</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 홈 -->
+        <div id="view-home" class="view" style="display:none; padding:40px 24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                <h2 style="font-weight:900; font-size:28px; margin:0;">안녕, <span id="u-nick" style="color:var(--toss-blue)"></span>!</h2>
+                <button onclick="logout()" style="border:none; background:none; color:#8b95a1; font-weight:700;">로그아웃</button>
+            </div>
+            <div id="idol-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;"></div>
+            <button id="admin-btn" onclick="nav('admin')" style="display:none; margin:40px 0; width:100%; padding:18px; border-radius:18px; border:none; font-weight:700; background:var(--toss-gray);">데이터 센터 (관리자)</button>
+        </div>
+
+        <!-- 보관함 -->
+        <div id="view-vault" class="view" style="display:none;">
+            <div class="header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <button onclick="nav('home')" style="background:none; border:none; font-size:24px; cursor:pointer;">←</button>
+                    <div id="v-title" style="font-weight:900; font-size:26px;"></div>
+                </div>
+                <span id="rate-text" style="color:var(--poca-pink); font-weight:900; font-size:20px;">0%</span>
+            </div>
+            <div id="member-tabs" class="tab-scroll"></div>
+            <div id="poca-list" class="poca-grid"></div>
+            <button class="fab" onclick="document.getElementById('f-input').click()">📸</button>
+            <input type="file" id="f-input" style="display:none;" accept="image/*">
+        </div>
+
+        <!-- 어드민 -->
+        <div id="view-admin" class="view" style="display:none; padding-bottom:100px;">
+            <div class="header">
+                <h2 style="margin:0;">데이터 센터</h2>
+                <button onclick="nav('home')" style="border:none; background:none; font-weight:700;">닫기</button>
+            </div>
+            <div style="padding:0 20px 20px;">
+
+                <!-- 포카 직접 등록 -->
+                <div class="admin-section">
+                    <p class="section-title">포카 직접 등록</p>
+                    <select id="au-idol" class="t-input" onchange="updateAdminMemberSelect()"></select>
+                    <select id="au-member" class="t-input"></select>
+                    <div onclick="document.getElementById('admin-file').click()" style="width:100%; padding:18px; background:#fff; border-radius:16px; font-size:15px; margin-bottom:12px; color:#8b95a1; cursor:pointer; text-align:center; border:2px dashed #e0e0e0;">
+                        <span id="au-file-label">📁 이미지 파일 선택</span>
+                    </div>
+                    <input type="file" id="admin-file" style="display:none;" accept="image/*" onchange="updateFileLabel()">
+                    <button class="t-btn" onclick="adminUpload()">등록하기</button>
+                </div>
+
+                <!-- 아이돌/멤버 관리 -->
+                <div class="admin-section">
+                    <p class="section-title">아이돌 / 멤버 관리</p>
+                    <div id="idol-mgmt-list"></div>
+                    <div class="row" style="margin-top:12px;">
+                        <input type="text" id="new-idol-input" class="flex-input" placeholder="새 아이돌 이름 (예: 뉴진스)">
+                        <button class="sm-btn" onclick="addIdol()" style="background:var(--toss-blue); color:#fff;">+ 추가</button>
+                    </div>
+                </div>
+
+                <!-- 카드 관리 -->
+                <div>
+                    <p class="section-title">등록된 카드 관리</p>
+                    <div id="admin-filter-tabs" class="tab-scroll" style="padding:10px 0;"></div>
+                    <div id="bulk-bar" class="bulk-bar">
+                        <select id="bulk-member-select" style="flex:1; padding:10px; border:none; background:var(--toss-gray); border-radius:12px; font-size:14px; font-weight:600;"></select>
+                        <button class="sm-btn" onclick="bulkAssign()" style="background:var(--toss-blue); color:#fff;">일괄 지정</button>
+                        <button class="sm-btn" onclick="clearSelection()" style="background:var(--toss-gray); color:#8b95a1;">취소</button>
+                    </div>
+                    <div id="admin-list" style="display:grid; grid-template-columns:1fr 1fr; gap:12px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const API_BASE = window.location.hostname === 'localhost'
+        ? 'http://localhost:8000'
+        : `http://${window.location.hostname}:8000`;
+
+    let my = null;
+    let curIdol = '';
+    let curMember = '전체';
+    let curAdminIdol = '';
+    let allCards = [];
+    let collectedIds = [];
+    let idolData = {};
+    let selectedCards = new Set();
+
+    function getAuthHeaders(json = true) {
+        const h = {};
+        if (my && my.access_token) h['Authorization'] = `Bearer ${my.access_token}`;
+        if (json) h['Content-Type'] = 'application/json';
+        return h;
+    }
+
+    const _fetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+        const res = await _fetch(...args);
+        if (res.status === 401 && my) { alert('세션이 만료되었습니다. 다시 로그인해주세요.'); logout(); }
+        return res;
+    };
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    async function loadIdols() {
+        try {
+            const res = await fetch(`${API_BASE}/idols`, {headers: getAuthHeaders(false)});
+            const data = await res.json();
+            idolData = {};
+            data.forEach(d => { idolData[d.name] = d.members; });
+        } catch(e) { console.error('아이돌 로드 실패', e); }
+    }
+
+    window.onload = async () => {
+        const saved = localStorage.getItem('pollector_session');
+        if (saved) {
+            my = JSON.parse(saved);
+            await loadIdols();
+            nav('home');
+        }
+        history.replaceState({view: 'auth'}, '');
+    };
+
+    function toggleAuth(isR) {
+        document.getElementById('login-form').style.display = isR ? 'none' : 'block';
+        document.getElementById('reg-form').style.display = isR ? 'block' : 'none';
+    }
+
+    async function login() {
+        try {
+            const res = await fetch(`${API_BASE}/login`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username: document.getElementById('l-id').value, password: document.getElementById('l-pw').value})
+            });
+            const d = await res.json();
+            if (res.ok) { my = d; localStorage.setItem('pollector_session', JSON.stringify(d)); await loadIdols(); nav('home'); }
+            else alert(d.detail);
+        } catch(e) { alert('서버에 연결할 수 없습니다.'); }
+    }
+
+    async function register() {
+        const pw = document.getElementById('r-pw').value;
+        if (pw !== document.getElementById('r-pw-conf').value) return alert('비밀번호 확인이 다릅니다.');
+        try {
+            const res = await fetch(`${API_BASE}/register`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username: document.getElementById('r-id').value, password: pw, password_confirm: pw, nickname: document.getElementById('r-nick').value})
+            });
+            if (res.ok) { alert('회원가입 완료! 로그인 해주세요.'); toggleAuth(false); }
+            else if (res.status === 429) alert('너무 많은 요청을 보냈습니다. 잠시 후 다시 시도해주세요.');
+            else {
+                const data = await res.json();
+                alert(data.detail || '회원가입에 실패했습니다.');
+            }
+        } catch(e) { alert('서버에 연결할 수 없습니다.'); }
+    }
+
+    function logout() { localStorage.removeItem('pollector_session'); location.reload(); }
+
+    function renderHomeIdols() {
+        const EMOJIS = ['🌸', '🎡', '🎤', '⭐', '🌟', '💫', '🎵', '🎶', '🌙', '💎'];
+        const grid = document.getElementById('idol-grid');
+        grid.innerHTML = '';
+        Object.keys(idolData).forEach((name, i) => {
+            const div = document.createElement('div');
+            div.style.cssText = 'aspect-ratio:1; background:#fff; border:1.5px solid #eee; border-radius:28px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; cursor:pointer; box-shadow:0 8px 16px rgba(0,0,0,0.03); font-size:15px; gap:6px;';
+            div.onclick = () => nav('vault', name);
+            div.innerHTML = `${EMOJIS[i % EMOJIS.length]}<span>${escapeHtml(name)}</span>`;
+            grid.appendChild(div);
+        });
+    }
+
+    function nav(view, idol = '') {
+        if (idol) curIdol = idol;
+        document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+        const target = document.getElementById(`view-${view}`);
+        if (target) target.style.display = 'block';
+
+        if (view === 'home') {
+            document.getElementById('u-nick').innerText = my.nickname;
+            document.getElementById('admin-btn').style.display = my.role === 'admin' ? 'block' : 'none';
+            renderHomeIdols();
+        }
+        if (view === 'vault') {
+            document.getElementById('v-title').innerText = curIdol;
+            curMember = '전체';
+            renderMemberTabs();
+            loadVaultData();
+        }
+        if (view === 'admin') {
+            renderAdminIdolFilter();
+            renderIdolMgmt();
+            renderAdminUploadSelects();
+            const firstIdol = curAdminIdol || Object.keys(idolData)[0] || '';
+            if (firstIdol) filterAdminCards(firstIdol);
+        }
+        history.pushState({view, idol}, '');
+    }
+
+    window.onpopstate = (e) => {
+        if (e.state) {
+            document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+            const target = document.getElementById(`view-${e.state.view}`);
+            if (target) target.style.display = 'block';
+            if (e.state.view === 'vault') { curIdol = e.state.idol; loadVaultData(); }
+        }
+    };
+
+    async function loadVaultData() {
+        try {
+            const res = await fetch(`${API_BASE}/my_collection`, {headers: getAuthHeaders(false)});
+            if (res.status === 401) { logout(); return; }
+            const d = await res.json();
+            allCards = d.cards; collectedIds = d.collected_ids;
+            renderVault();
+        } catch(e) { console.error('데이터 로드 실패'); }
+    }
+
+    function renderMemberTabs() {
+        const tabs = document.getElementById('member-tabs');
+        tabs.innerHTML = '';
+        const members = ['전체', '미분류', ...(idolData[curIdol] || [])];
+        members.forEach(m => {
+            const btn = document.createElement('button');
+            btn.className = `tab ${curMember === m ? 'active' : ''}`;
+            btn.textContent = m;
+            btn.onclick = () => setMemberFilter(m);
+            tabs.appendChild(btn);
+        });
+    }
+
+    function setMemberFilter(m) { curMember = m; renderMemberTabs(); renderVault(); }
+
+    function renderVault() {
+        const list = document.getElementById('poca-list'); list.innerHTML = '';
+        let filtered = allCards.filter(c => c.idol === curIdol);
+        if (curMember !== '전체') filtered = filtered.filter(c => c.member === curMember);
+
+        const ownedCount = filtered.filter(c => collectedIds.includes(c.id)).length;
+        document.getElementById('rate-text').innerText = filtered.length > 0 ? `${Math.floor(ownedCount / filtered.length * 100)}%` : '0%';
+
+        filtered.forEach(c => {
+            const owned = collectedIds.includes(c.id);
+            list.innerHTML += `<div class="poca-item"><img src="${c.image}" class="poca-img ${owned ? '' : 'locked'}"></div>`;
+        });
+    }
+
+    function updateFileLabel() {
+        const f = document.getElementById('admin-file').files[0];
+        document.getElementById('au-file-label').textContent = f ? `✅ ${f.name}` : '📁 이미지 파일 선택';
+    }
+
+    function renderAdminUploadSelects() {
+        const idolSel = document.getElementById('au-idol');
+        idolSel.innerHTML = Object.keys(idolData).map(n => `<option value="${n}">${n}</option>`).join('');
+        updateAdminMemberSelect();
+    }
+
+    function updateAdminMemberSelect() {
+        const idol = document.getElementById('au-idol').value;
+        const memberSel = document.getElementById('au-member');
+        const members = ['미분류', ...(idolData[idol] || [])];
+        memberSel.innerHTML = members.map(m => `<option value="${m}">${m}</option>`).join('');
+    }
+
+    async function adminUpload() {
+        const file = document.getElementById('admin-file').files[0];
+        if (!file) return alert('이미지를 선택해주세요.');
+        const idol = document.getElementById('au-idol').value;
+        const member = document.getElementById('au-member').value;
+
+        showLoading('포카 등록 중...');
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('idol', idol);
+        fd.append('member_name', member);
+
+        try {
+            const res = await fetch(`${API_BASE}/admin/upload_card`, {
+                method: 'POST',
+                headers: {'Authorization': `Bearer ${my.access_token}`},
+                body: fd
+            });
+            const d = await res.json();
+            if (res.ok) {
+                alert(d.message);
+                document.getElementById('admin-file').value = '';
+                document.getElementById('au-file-label').textContent = '📁 이미지 파일 선택';
+                filterAdminCards(idol);
+            } else { alert(d.detail || '등록 실패'); }
+        } catch(e) { alert('등록 에러!'); }
+        hideLoading();
+    }
+
+    function renderIdolMgmt() {
+        const list = document.getElementById('idol-mgmt-list');
+        list.innerHTML = '';
+        Object.entries(idolData).forEach(([idol, members]) => {
+            const card = document.createElement('div');
+            card.className = 'idol-card';
+
+            const head = document.createElement('div');
+            head.className = 'idol-card-head';
+
+            const idolName = document.createElement('span');
+            idolName.style.cssText = 'font-weight:800; font-size:15px;';
+            idolName.textContent = idol;
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'icon-btn del-link';
+            delBtn.textContent = '아이돌 삭제';
+            delBtn.onclick = () => deleteIdol(idol);
+
+            head.appendChild(idolName);
+            head.appendChild(delBtn);
+
+            const tagDiv = document.createElement('div');
+            tagDiv.style.cssText = 'display:flex; flex-wrap:wrap; margin-bottom:10px;';
+            if (members.length === 0) {
+                const noMember = document.createElement('span');
+                noMember.style.cssText = 'color:#aaa;font-size:13px;';
+                noMember.textContent = '멤버 없음';
+                tagDiv.appendChild(noMember);
+            } else {
+                members.forEach(m => {
+                    const tag = document.createElement('span');
+                    tag.className = 'member-tag';
+                    const mSpan = document.createElement('span');
+                    mSpan.textContent = m;
+                    const xBtn = document.createElement('button');
+                    xBtn.className = 'icon-btn del-link';
+                    xBtn.style.marginLeft = '2px';
+                    xBtn.textContent = '×';
+                    xBtn.onclick = () => deleteMember(idol, m);
+                    tag.appendChild(mSpan);
+                    tag.appendChild(xBtn);
+                    tagDiv.appendChild(tag);
+                });
+            }
+
+            const inputRow = document.createElement('div');
+            inputRow.className = 'row';
+            const memberInput = document.createElement('input');
+            memberInput.type = 'text';
+            memberInput.id = `nm-${idol}`;
+            memberInput.className = 'flex-input';
+            memberInput.placeholder = '새 멤버 이름';
+            const addBtn = document.createElement('button');
+            addBtn.className = 'sm-btn';
+            addBtn.style.background = 'var(--toss-blue)';
+            addBtn.style.color = '#fff';
+            addBtn.textContent = '+ 추가';
+            addBtn.onclick = () => addMember(idol);
+            inputRow.appendChild(memberInput);
+            inputRow.appendChild(addBtn);
+
+            card.appendChild(head);
+            card.appendChild(tagDiv);
+            card.appendChild(inputRow);
+            list.appendChild(card);
+        });
+    }
+
+    async function addIdol() {
+        const name = document.getElementById('new-idol-input').value.trim();
+        if (!name) return;
+        const res = await fetch(`${API_BASE}/admin/idols`, {
+            method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({name})
+        });
+        if (res.ok) {
+            document.getElementById('new-idol-input').value = '';
+            await loadIdols();
+            renderIdolMgmt(); renderAdminIdolFilter(); renderAdminUploadSelects(); renderHomeIdols();
+        } else { const d = await res.json(); alert(d.detail || '추가 실패'); }
+    }
+
+    async function deleteIdol(name) {
+        if (!confirm(`'${name}' 아이돌과 해당 포카를 모두 삭제할까요?`)) return;
+        await fetch(`${API_BASE}/admin/idols/${encodeURIComponent(name)}`, {
+            method: 'DELETE', headers: getAuthHeaders(false)
+        });
+        await loadIdols();
+        renderIdolMgmt(); renderAdminIdolFilter(); renderAdminUploadSelects(); renderHomeIdols();
+        const first = Object.keys(idolData)[0];
+        if (first) filterAdminCards(first);
+        else document.getElementById('admin-list').innerHTML = '';
+    }
+
+    async function addMember(idol) {
+        const input = document.getElementById(`nm-${idol}`);
+        const name = input.value.trim();
+        if (!name) return;
+        const res = await fetch(`${API_BASE}/admin/idols/${encodeURIComponent(idol)}/members`, {
+            method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({name})
+        });
+        if (res.ok) { input.value = ''; await loadIdols(); renderIdolMgmt(); }
+        else { const d = await res.json(); alert(d.detail || '추가 실패'); }
+    }
+
+    async function deleteMember(idol, member) {
+        if (!confirm(`'${member}' 멤버를 삭제할까요?`)) return;
+        await fetch(`${API_BASE}/admin/idols/${encodeURIComponent(idol)}/members/${encodeURIComponent(member)}`, {
+            method: 'DELETE', headers: getAuthHeaders(false)
+        });
+        await loadIdols(); renderIdolMgmt();
+    }
+
+    function renderAdminIdolFilter() {
+        const tabs = document.getElementById('admin-filter-tabs');
+        tabs.innerHTML = '';
+        Object.keys(idolData).forEach((name, i) => {
+            const active = curAdminIdol === name || (!curAdminIdol && i === 0);
+            const btn = document.createElement('button');
+            btn.className = `tab ${active ? 'active' : ''}`;
+            btn.textContent = name;
+            btn.onclick = () => filterAdminCards(name, btn);
+            tabs.appendChild(btn);
+        });
+    }
+
+    async function filterAdminCards(idol, btn) {
+        curAdminIdol = idol;
+        selectedCards.clear();
+        updateBulkBar();
+        if (btn) {
+            document.querySelectorAll('#admin-filter-tabs .tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+        }
+        showLoading('데이터 불러오는 중...');
+        try {
+            const res = await fetch(`${API_BASE}/admin/cards`, {headers: getAuthHeaders(false)});
+            const d = await res.json();
+            const list = document.getElementById('admin-list'); list.innerHTML = '';
+            const filtered = d.filter(c => c.idol === idol);
+
+            const bulkMembers = ['미분류', ...(idolData[idol] || [])];
+            document.getElementById('bulk-member-select').innerHTML = bulkMembers.map(m => `<option value="${m}">${m}</option>`).join('');
+
+            filtered.forEach(c => {
+                const ms = ['미분류', ...(idolData[c.idol] || [])];
+                const opts = ms.map(m => `<option value="${m}" ${c.member === m ? 'selected' : ''}>${m}</option>`).join('');
+                list.innerHTML += `
+                    <div class="check-wrap" style="background:#fff; border-radius:15px; border:1px solid #eee; overflow:hidden;">
+                        <input type="checkbox" data-id="${c.id}" onchange="toggleSelect(${c.id}, this.checked)">
+                        <img src="${c.image}" style="width:100%; aspect-ratio:3/4; object-fit:cover;">
+                        <div style="padding:8px;">
+                            <select onchange="updateMember(${c.id}, this.value)" style="width:100%; padding:8px; border:none; background:#f2f4f6; border-radius:8px; font-size:12px;">${opts}</select>
+                            <button onclick="delCard(${c.id},'${idol}')" style="width:100%; border:none; background:none; color:var(--poca-pink); font-size:11px; margin-top:5px; font-weight:700;">삭제</button>
+                        </div>
+                    </div>`;
+            });
+        } catch(e) { console.error(e); }
+        hideLoading();
+    }
+
+    function toggleSelect(id, checked) {
+        if (checked) selectedCards.add(id); else selectedCards.delete(id);
+        updateBulkBar();
+    }
+
+    function updateBulkBar() {
+        document.getElementById('bulk-bar').style.display = selectedCards.size > 0 ? 'flex' : 'none';
+    }
+
+    function clearSelection() {
+        selectedCards.clear();
+        document.querySelectorAll('#admin-list input[type=checkbox]').forEach(cb => cb.checked = false);
+        updateBulkBar();
+    }
+
+    async function bulkAssign() {
+        if (selectedCards.size === 0) return;
+        const member = document.getElementById('bulk-member-select').value;
+        const res = await fetch(`${API_BASE}/admin/cards/bulk_member`, {
+            method: 'PUT', headers: getAuthHeaders(),
+            body: JSON.stringify({card_ids: [...selectedCards], member_name: member})
+        });
+        if (res.ok) { clearSelection(); filterAdminCards(curAdminIdol); }
+    }
+
+    async function updateMember(id, nm) {
+        await fetch(`${API_BASE}/admin/cards/${id}`, {
+            method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify({member_name: nm})
+        });
+    }
+
+    async function delCard(id, idol) {
+        if (confirm('정말 삭제할까요?')) {
+            await fetch(`${API_BASE}/admin/cards/${id}`, {method: 'DELETE', headers: getAuthHeaders(false)});
+            filterAdminCards(idol);
+        }
+    }
+
+    function showLoading(txt) { document.getElementById('loading').style.display = 'flex'; document.getElementById('loading-text').innerText = txt; }
+    function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+    function showSuccess(imgUrl) {
+        const img = document.getElementById('collected-img');
+        img.src = imgUrl;
+        document.getElementById('success-overlay').style.display = 'flex';
+        setTimeout(() => img.classList.add('pop'), 50);
+    }
+    function closeSuccess() {
+        document.getElementById('success-overlay').style.display = 'none';
+        document.getElementById('collected-img').classList.remove('pop');
+    }
+
+
+    document.getElementById('f-input').onchange = async (e) => {
+        if (!e.target.files || e.target.files.length === 0) return;
+        showLoading('AI가 포카를 분석 중입니다...');
+        const fd = new FormData();
+        fd.append('file', e.target.files[0]);
+        fd.append('idol', curIdol);
+        try {
+            const res = await fetch(`${API_BASE}/upload_card`, {
+                method: 'POST',
+                headers: {'Authorization': `Bearer ${my.access_token}`},
+                body: fd
+            });
+            const d = await res.json();
+            if (!res.ok || !d.task_id) { hideLoading(); alert('사진 전송 실패: ' + JSON.stringify(d)); return; }
+            checkTask(d.task_id);
+        } catch(error) { hideLoading(); alert('서버와 연결이 끊어졌습니다.'); }
+    };
+
+    let pendingCardId = null;
+
+    function checkTask(tid) {
+        if (!tid || tid === 'undefined') return;
+        const inv = setInterval(async () => {
+            try {
+                const res = await fetch(`${API_BASE}/status/${tid}`, {headers: getAuthHeaders(false)});
+                const t = await res.json();
+                if (t.status === '완료') {
+                    clearInterval(inv); hideLoading();
+                    if (t.result.status === '성공') {
+                        await loadVaultData();
+                        const matched = allCards.find(c => c.id === t.result.matched_card_id);
+                        showConfirm(t.result.matched_card_id, matched, t.result);
+                    } else {
+                        alert('❌ ' + (t.result.message || '매칭 실패! 다른 각도에서 찍어보세요.'));
+                    }
+                }
+            } catch(e) { clearInterval(inv); hideLoading(); alert('상태 확인 중 오류가 났습니다.'); }
+        }, 1500);
+    }
+
+    function showConfirm(cardId, card, result) {
+        pendingCardId = cardId;
+        document.getElementById('confirm-img').src = card ? card.image : '';
+        document.getElementById('confirm-info').textContent = `${result.idol} · ${result.member_name}`;
+        document.getElementById('confirm-overlay').style.display = 'flex';
+    }
+
+    function closeConfirm() {
+        document.getElementById('confirm-overlay').style.display = 'none';
+        document.getElementById('confirm-img').src = '';
+        pendingCardId = null;
+        document.getElementById('f-input').value = '';
+    }
+
+    async function confirmCollect() {
+        if (!pendingCardId) return;
+        document.getElementById('confirm-overlay').style.display = 'none';
+        await fetch(`${API_BASE}/collect`, {
+            method: 'POST', headers: getAuthHeaders(),
+            body: JSON.stringify({photocard_id: pendingCardId})
+        });
+        await loadVaultData();
+        const matched = allCards.find(c => c.id === pendingCardId);
+        pendingCardId = null;
+        showSuccess(matched ? matched.image : '');
+    }
+</script>
+</body>
+</html>
